@@ -8,14 +8,11 @@ import uvicorn
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.users import router as users_router
 from app.core.config import get_settings
+from app.core.database import init_db
 
-try:
-    import psycopg
-
-    PSYCOPG_AVAILABLE = True
-except ImportError:
-    PSYCOPG_AVAILABLE = False
+# Database connection will be handled by SQLAlchemy engine
 
 # Initialize settings
 settings = get_settings()
@@ -38,18 +35,30 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Include API routers
+app.include_router(users_router, prefix=settings.api_v1_prefix)
+
+
+@app.on_event("startup")
+async def startup_event():
+    """Initialize database on startup."""
+    try:
+        await init_db()
+        print("✅ Database initialized successfully")
+    except Exception as e:
+        print(f"❌ Database initialization failed: {e}")
+        raise
+
 
 async def check_database_connection():
     """Check database connection health."""
-    if not PSYCOPG_AVAILABLE:
-        return "psycopg_not_available"
-
     try:
-        conn = await psycopg.AsyncConnection.connect(settings.db_url)
-        async with conn.cursor() as cur:
-            await cur.execute("SELECT 1;")
-            await cur.fetchone()
-        await conn.close()
+        from sqlalchemy import text
+
+        from app.core.database import engine
+
+        async with engine.begin() as conn:
+            await conn.execute(text("SELECT 1"))
         return "connected"
     except Exception as e:
         return f"error: {str(e)[:50]}..."
