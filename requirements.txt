@@ -4,9 +4,11 @@ fastapi==0.104.1
 uvicorn[standard]==0.24.0
 
 # Database
-sqlalchemy==2.0.23
-alembic==1.12.1
-psycopg[binary]>=3.2.0  # Modern PostgreSQL adapter compatible with Python 3.13
+sqlalchemy>=2.0.30  # Fixed for Python 3.13 compatibility
+alembic>=1.14.0  # Updated for Python 3.13 compatibility
+asyncpg>=0.29.0  # PostgreSQL async adapter for SQLAlchemy 2.0+
+psycopg[binary]>=3.2.0  # Keep for sync operations if needed
+aiosqlite==0.19.0  # SQLite async support
 
 # Data Processing & APIs
 pandas>=2.0.0  # Compatible with Python 3.13
@@ -42,6 +44,7 @@ pytest-asyncio==0.21.1
 # Environment & Config
 python-dotenv==1.0.0
 pydantic-settings==2.1.0
+email-validator==2.1.0  # For EmailStr validation
 
 # CORS & Security
 python-multipart==0.0.6
