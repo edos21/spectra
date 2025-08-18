@@ -13,7 +13,10 @@ from alembic import context
 from app.core.config import get_settings
 
 # Import your models here to ensure they are registered
-from app.models.user import Base
+from app.models.asset import Asset  # noqa
+from app.models.price import Price  # noqa
+from app.models.transaction import Transaction  # noqa
+from app.models.user import Base, User  # noqa
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.

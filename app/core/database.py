@@ -58,12 +58,12 @@ async def init_db() -> None:
 
     Creates all tables defined in the models.
     """
-    from app.models.user import Base
+    # Import all models to ensure they are registered with SQLAlchemy
+    from app.models.asset import Asset  # noqa
+    from app.models.price import Price  # noqa
+    from app.models.transaction import Transaction  # noqa
+    from app.models.user import Base, User  # noqa
 
     async with engine.begin() as conn:
-        # Drop all tables (development only)
-        if settings.environment == "development":
-            await conn.run_sync(Base.metadata.drop_all)
-
-        # Create all tables
+        # Solo crear tablas que no existan (no eliminar)
         await conn.run_sync(Base.metadata.create_all)

@@ -8,13 +8,13 @@ import uvicorn
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.assets import router as assets_router
+from app.api.portfolio import router as portfolio_router
+from app.api.transactions import router as transactions_router
 from app.api.users import router as users_router
 from app.core.config import get_settings
 from app.core.database import init_db
 
-# Database connection will be handled by SQLAlchemy engine
-
-# Initialize settings
 settings = get_settings()
 
 # Create FastAPI app
@@ -29,14 +29,35 @@ app = FastAPI(
 # Configure CORS
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000"],  # Aurora frontend
+    allow_origins=[
+        "http://localhost:3000",  # Aurora frontend
+        "http://localhost:8080",  # Alternative frontend port
+        "http://localhost:3001",  # Alternative frontend port
+        "http://127.0.0.1:3000",  # IPv4 localhost
+        "http://127.0.0.1:8080",  # IPv4 localhost alternative
+        "http://localhost:5173",  # Vite dev server default
+        "http://127.0.0.1:5173",  # Vite dev server IPv4
+    ]
+    + (["*"] if settings.environment == "development" and settings.debug else []),
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"],
+    allow_headers=[
+        "Accept",
+        "Accept-Language",
+        "Content-Language",
+        "Content-Type",
+        "Authorization",
+        "X-Requested-With",
+        "Origin",
+        "Cache-Control",
+    ],
 )
 
 # Include API routers
 app.include_router(users_router, prefix=settings.api_v1_prefix)
+app.include_router(assets_router, prefix=settings.api_v1_prefix)
+app.include_router(transactions_router, prefix=settings.api_v1_prefix)
+app.include_router(portfolio_router, prefix=settings.api_v1_prefix)
 
 
 @app.on_event("startup")
@@ -99,9 +120,9 @@ async def api_status():
         "service": "spectra",
         "status": "operational",
         "features": {
-            "assets": "not_implemented",
-            "transactions": "not_implemented",
-            "portfolio": "not_implemented",
+            "assets": "implemented",
+            "transactions": "implemented",
+            "portfolio": "implemented",
             "analysis": "not_implemented",
         },
         "timestamp": datetime.now(timezone.utc).isoformat(),
