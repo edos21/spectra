@@ -37,8 +37,21 @@ class TransactionService:
                 status_code=status.HTTP_400_BAD_REQUEST, detail="Transaction date cannot be in the future"
             )
 
+        # Map schema fields to model fields
+        transaction_dict = transaction_data.model_dump()
+        if "transaction_date" in transaction_dict:
+            transaction_dict["date"] = transaction_dict.pop("transaction_date")
+        if "transaction_type" in transaction_dict:
+            transaction_dict["type"] = transaction_dict.pop("transaction_type")
+
         # Create transaction
-        transaction = await self.repository.create(db, obj_in=transaction_data)
+        from app.models.transaction import Transaction
+
+        db_transaction = Transaction(**transaction_dict)
+        db.add(db_transaction)
+        await db.commit()
+        await db.refresh(db_transaction)
+        transaction = db_transaction
 
         # Load the transaction with asset details
         transaction_with_asset = await self.repository.get_with_asset(db, transaction.id)

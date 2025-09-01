@@ -7,7 +7,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import List, Optional
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.models.transaction import TransactionType
 
@@ -41,24 +41,26 @@ class TransactionBase(BaseModel):
 class TransactionCreate(TransactionBase):
     """Schema for creating a new transaction."""
 
-    @field_validator("total_amount")
-    @classmethod
-    def validate_total_amount(cls, v: Decimal, info: ValidationInfo) -> Decimal:
+    @model_validator(mode="after")
+    def validate_total_amount(self) -> "TransactionCreate":
         """Validate that total amount makes sense with quantity and price."""
-        data = info.data
-        if "quantity" in data and "price_per_unit" in data:
-            expected_total = data["quantity"] * data["price_per_unit"]
-            commission = data.get("commission", Decimal("0.00"))
+        quantity = self.quantity
+        price_per_unit = self.price_per_unit
+        total_amount = self.total_amount
+        commission = self.commission
 
-            # Allow some tolerance for rounding differences
-            tolerance = Decimal("0.01")
-            if abs(v - expected_total - commission) > tolerance:
-                raise ValueError(
-                    f"Total amount {v} should be approximately "
-                    f"quantity ({data['quantity']}) * price ({data['price_per_unit']}) "
-                    f"+ commission ({commission}) = {expected_total + commission}"
-                )
-        return v
+        # Calculate expected total
+        expected_total = quantity * price_per_unit + commission
+
+        # Allow some tolerance for rounding differences (1 cent)
+        tolerance = Decimal("0.01")
+        if abs(total_amount - expected_total) > tolerance:
+            raise ValueError(
+                f"Total amount {total_amount} should be approximately "
+                f"{expected_total} (quantity {quantity} × price {price_per_unit} + commission {commission})"
+            )
+
+        return self
 
 
 class TransactionUpdate(BaseModel):
