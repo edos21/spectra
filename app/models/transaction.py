@@ -32,7 +32,14 @@ class Transaction(Base):
         UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, comment="Unique identifier for the transaction"
     )
 
-    # Foreign key to asset
+    # Foreign keys
+    account_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("accounts.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+        comment="Reference to the account",
+    )
     asset_id = Column(
         UUID(as_uuid=True),
         ForeignKey("assets.id", ondelete="CASCADE"),
@@ -79,12 +86,13 @@ class Transaction(Base):
     )
 
     # Relationships
+    account = relationship("Account", back_populates="transactions")
     asset = relationship("Asset", back_populates="transactions")
 
     def __repr__(self) -> str:
         """String representation of the transaction."""
         return (
-            f"<Transaction(id={self.id}, asset_id={self.asset_id}, "
+            f"<Transaction(id={self.id}, account_id={self.account_id}, asset_id={self.asset_id}, "
             f"type={self.type}, quantity={self.quantity}, "
             f"price={self.price_per_unit})>"
         )

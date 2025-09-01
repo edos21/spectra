@@ -8,7 +8,7 @@ from typing import Optional
 
 from sqlalchemy import DateTime, String, func
 from sqlalchemy.dialects.postgresql import UUID
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
 class Base(DeclarativeBase):
@@ -44,6 +44,9 @@ class User(Base):
     updated_at: Mapped[Optional[datetime]] = mapped_column(
         DateTime(timezone=True), nullable=True, onupdate=func.now(), comment="Timestamp when user was last updated"
     )
+
+    # Relationships
+    accounts = relationship("UserAccount", back_populates="user", cascade="all, delete-orphan")
 
     def __repr__(self) -> str:
         """String representation of the user."""
