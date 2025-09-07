@@ -73,7 +73,9 @@ class CoinGeckoService(BaseAPIService):
         try:
             response = await session.get(url, params=params)
             response.raise_for_status()
-            return dict(response.json())
+            json_data = response.json()
+            # Return as-is if it's already a dict, otherwise return as dict
+            return json_data if isinstance(json_data, dict) else {"data": json_data}
         except httpx.HTTPStatusError as e:
             logger.error(f"HTTP error {e.response.status_code}: {e.response.text}")
             raise
@@ -94,7 +96,11 @@ class CoinGeckoService(BaseAPIService):
             # 1. First try trending coins (more relevant, fewer results)
             try:
                 trending_data = await self._make_request("search/trending")
-                trending_coins = trending_data.get("coins", [])
+                # Handle both direct dict response and wrapped response
+                if isinstance(trending_data, dict) and "data" in trending_data:
+                    trending_coins = trending_data["data"].get("coins", [])
+                else:
+                    trending_coins = trending_data.get("coins", [])
 
                 # Filter trending coins by query
                 matching_trending = [
@@ -119,10 +125,16 @@ class CoinGeckoService(BaseAPIService):
             # 2. Fallback: Use coins/list (more comprehensive but slower)
             coins_data = await self._make_request("coins/list")
 
+            # Handle both direct list response and wrapped response
+            if isinstance(coins_data, dict) and "data" in coins_data:
+                coins_list = coins_data["data"]
+            else:
+                coins_list = coins_data
+
             # Filter by query (case insensitive)
             matching_coins = [
                 coin
-                for coin in coins_data
+                for coin in coins_list
                 if isinstance(coin, dict)
                 and (query_lower in coin.get("name", "").lower() or query_lower in coin.get("symbol", "").lower())
             ]
@@ -243,8 +255,14 @@ class CoinGeckoService(BaseAPIService):
                 },
             )
 
+            # Handle both direct list response and wrapped response
+            if isinstance(coins_data, dict) and "data" in coins_data:
+                coins_list = coins_data["data"]
+            else:
+                coins_list = coins_data
+
             results: List[Dict[str, Any]] = []
-            for coin in coins_data:
+            for coin in coins_list:
                 if isinstance(coin, dict):
                     results.append(
                         {
