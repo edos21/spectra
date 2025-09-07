@@ -7,7 +7,7 @@ from enum import Enum
 
 from sqlalchemy import Boolean, Column, DateTime
 from sqlalchemy import Enum as SQLEnum
-from sqlalchemy import Integer, String, Text, func
+from sqlalchemy import ForeignKey, Integer, String, Text, func
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import relationship
 
@@ -33,6 +33,14 @@ class AssetClassification(str, Enum):
     CRYPTO = "crypto"
     ALTERNATIVE = "alternative"
     CASH = "cash"
+
+
+class AssetSource(str, Enum):
+    """Enum for asset data sources."""
+
+    COINGECKO = "coingecko"
+    YFINANCE = "yfinance"
+    MANUAL = "manual"
 
 
 class Asset(Base):
@@ -67,10 +75,23 @@ class Asset(Base):
     extra_data = Column(JSONB, nullable=True, comment="Additional asset-specific data")
 
     # Campos para sincronización con APIs externas
-    source = Column(String(50), nullable=True, comment="Data source (coingecko, yfinance, manual)")
+    source = Column(  # type: ignore[var-annotated]
+        SQLEnum(AssetSource, name="asset_source_enum"),
+        nullable=False,
+        default=AssetSource.MANUAL,
+        comment="Data source (coingecko, yfinance, manual)",
+    )
     external_id = Column(String(100), nullable=True, comment="ID in external API")
     sync_frequency_hours = Column(Integer, default=24, comment="Hours between price updates")
     last_price_sync = Column(DateTime, nullable=True, comment="Last successful price sync")
+
+    # Relación con Account para assets manuales
+    account_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("accounts.id", ondelete="CASCADE"),
+        nullable=True,
+        comment="Account that owns this manual asset (null for public external assets)",
+    )
 
     # Campos para assets populares
     is_popular = Column(Boolean, default=False, comment="Is this a commonly traded asset?")
@@ -89,6 +110,7 @@ class Asset(Base):
     transactions = relationship("Transaction", back_populates="asset", cascade="all, delete-orphan")
     prices = relationship("Price", back_populates="asset", cascade="all, delete-orphan")
     holdings = relationship("Holding", back_populates="asset", cascade="all, delete-orphan")
+    account = relationship("Account", back_populates="assets")
 
     def __repr__(self) -> str:
         """String representation of the asset."""

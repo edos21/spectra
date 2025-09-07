@@ -7,8 +7,10 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.auth_dependencies import get_current_user
 from app.core.database import get_db
-from app.schemas.user import UserCreate, UserLogin, UserResponse, UserUpdate
+from app.models.user import User
+from app.schemas.user import UserCreate, UserResponse, UserUpdate
 from app.services.user import UserService
 
 router = APIRouter(prefix="/users", tags=["users"])
@@ -39,35 +41,17 @@ async def create_user(user_data: UserCreate, db: AsyncSession = Depends(get_db))
 
 
 @router.get("/me", response_model=UserResponse)
-async def get_current_user(db: AsyncSession = Depends(get_db)) -> UserResponse:
+async def get_current_user_info(current_user: User = Depends(get_current_user)) -> UserResponse:
     """
     Get current authenticated user information.
 
-    This is a simplified version for development - in production this would require JWT authentication.
-    For now, it returns a mock user since we're using simple token authentication.
-
     Args:
-        db: Database session
+        current_user: Current authenticated user from JWT token
 
     Returns:
         UserResponse: Current user data
     """
-    # Para desarrollo, retornamos el primer usuario que encontremos
-    # En producción esto debería usar JWT y obtener el usuario del token
-    UserService(db)
-
-    # Buscar un usuario existente para demo
-    from sqlalchemy import select
-
-    from app.models.user import User
-
-    result = await db.execute(select(User).limit(1))
-    user = result.scalar_one_or_none()
-
-    if not user:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No users found")
-
-    return UserResponse.model_validate(user)
+    return UserResponse.model_validate(current_user)
 
 
 @router.get("/{user_id}", response_model=UserResponse)
@@ -165,25 +149,5 @@ async def delete_user(user_id: uuid.UUID, db: AsyncSession = Depends(get_db)) ->
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
 
 
-@router.post("/authenticate", response_model=UserResponse)
-async def authenticate_user(login_data: UserLogin, db: AsyncSession = Depends(get_db)) -> UserResponse:
-    """
-    Authenticate user with username/email and password.
-
-    Args:
-        login_data: Login credentials
-        db: Database session
-
-    Returns:
-        UserResponse: Authenticated user data
-
-    Raises:
-        HTTPException: If authentication fails
-    """
-    user_service = UserService(db)
-    user = await user_service.authenticate_user(login_data.username, login_data.password)
-
-    if not user:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
-
-    return UserResponse.model_validate(user)
+# Note: Authentication endpoint moved to /api/v1/auth/login
+# This endpoint is deprecated in favor of the JWT-based authentication system

@@ -47,6 +47,7 @@ class Account(Base):
     users = relationship("UserAccount", back_populates="account", cascade="all, delete-orphan")
     transactions = relationship("Transaction", back_populates="account", cascade="all, delete-orphan")
     holdings = relationship("Holding", back_populates="account", cascade="all, delete-orphan")
+    assets = relationship("Asset", back_populates="account", cascade="all, delete-orphan")
 
     def __repr__(self) -> str:
         """String representation of the account."""

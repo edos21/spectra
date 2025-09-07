@@ -3,7 +3,7 @@ Service layer for Asset operations.
 """
 
 import uuid
-from typing import List, Tuple
+from typing import List, Optional, Tuple
 
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -87,7 +87,9 @@ class AssetService:
         deleted_asset = await self.repository.delete(db, id=asset_id)
         return deleted_asset is not None
 
-    async def search_assets(self, db: AsyncSession, search_params: AssetSearch) -> Tuple[List[AssetResponse], int]:
+    async def search_assets(
+        self, db: AsyncSession, search_params: AssetSearch, account_id: Optional[uuid.UUID] = None
+    ) -> Tuple[List[AssetResponse], int]:
         """Search assets with filters."""
 
         assets, total = await self.repository.search(
@@ -95,6 +97,7 @@ class AssetService:
             search=search_params.search,
             asset_type=search_params.asset_type,
             classification=search_params.classification,
+            account_id=account_id,
             skip=search_params.offset,
             limit=search_params.limit,
         )

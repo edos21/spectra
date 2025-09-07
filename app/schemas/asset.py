@@ -4,11 +4,12 @@ Pydantic schemas for Asset model validation.
 
 import uuid
 from datetime import datetime
+from decimal import Decimal
 from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.models.asset import AssetClassification, AssetType
+from app.models.asset import AssetClassification, AssetSource, AssetType
 
 
 class AssetBase(BaseModel):
@@ -21,6 +22,9 @@ class AssetBase(BaseModel):
     currency: str = Field(default="USD", min_length=3, max_length=3, description="ISO 4217 currency code")
     notes: Optional[str] = Field(None, description="Personal notes about the asset")
     extra_data: Optional[Dict[str, Any]] = Field(None, description="Additional asset-specific data")
+    source: AssetSource = Field(default=AssetSource.MANUAL, description="Data source (coingecko, yfinance, manual)")
+    external_id: Optional[str] = Field(None, description="ID in external API")
+    account_id: Optional[uuid.UUID] = Field(None, description="Account that owns this manual asset")
 
 
 class AssetCreate(AssetBase):
@@ -39,6 +43,9 @@ class AssetUpdate(BaseModel):
     currency: Optional[str] = Field(None, min_length=3, max_length=3, description="New currency (optional)")
     notes: Optional[str] = Field(None, description="New notes (optional)")
     extra_data: Optional[Dict[str, Any]] = Field(None, description="New extra data (optional)")
+    source: Optional[AssetSource] = Field(None, description="New data source (optional)")
+    external_id: Optional[str] = Field(None, description="New external API ID (optional)")
+    account_id: Optional[uuid.UUID] = Field(None, description="New account ID (optional)")
 
 
 class AssetResponse(AssetBase):
@@ -47,8 +54,31 @@ class AssetResponse(AssetBase):
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID = Field(..., description="Unique asset identifier")
+    is_popular: bool = Field(default=False, description="Is this a popular asset?")
+    popularity_rank: Optional[int] = Field(None, description="Popularity ranking")
     created_at: datetime = Field(..., description="Asset creation timestamp")
     updated_at: Optional[datetime] = Field(None, description="Last update timestamp")
+
+
+class AssetSearchResponse(BaseModel):
+    """Schema for asset search results from external APIs."""
+
+    id: Optional[str] = Field(None, description="External API asset ID")
+    ticker: str = Field(..., description="Asset ticker/symbol")
+    name: str = Field(..., description="Asset name")
+    asset_type: str = Field(..., description="Asset type")
+    classification: str = Field(..., description="Asset classification")
+    currency: str = Field(default="USD", description="Asset currency")
+    source: str = Field(..., description="Data source (coingecko, yfinance, etc.)")
+    external_id: Optional[str] = Field(None, description="External API identifier")
+    is_popular: bool = Field(default=False, description="Is this a popular asset?")
+    popularity_rank: Optional[int] = Field(None, description="Popularity ranking")
+
+    # Price data (if available)
+    current_price_usd: Optional[Decimal] = Field(None, description="Current price in USD")
+    price_change_24h: Optional[Decimal] = Field(None, description="24h price change percentage")
+    volume_24h: Optional[Decimal] = Field(None, description="24h trading volume")
+    market_cap: Optional[Decimal] = Field(None, description="Market capitalization")
 
 
 class AssetList(BaseModel):
