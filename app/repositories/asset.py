@@ -5,10 +5,10 @@ Repository for Asset model operations.
 import uuid
 from typing import List, Optional, Tuple
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.asset import Asset, AssetClassification, AssetType
+from app.models.asset import Asset, AssetClassification, AssetSource, AssetType
 from app.repositories.base import BaseRepository
 from app.schemas.asset import AssetCreate, AssetUpdate
 
@@ -32,6 +32,7 @@ class AssetRepository(BaseRepository[Asset, AssetCreate, AssetUpdate]):
         search: Optional[str] = None,
         asset_type: Optional[AssetType] = None,
         classification: Optional[AssetClassification] = None,
+        account_id: Optional[uuid.UUID] = None,
         skip: int = 0,
         limit: int = 100,
     ) -> Tuple[List[Asset], int]:
@@ -55,6 +56,22 @@ class AssetRepository(BaseRepository[Asset, AssetCreate, AssetUpdate]):
 
         if classification:
             filters.append(Asset.classification == classification)  # type: ignore
+
+        # Filter by account: show external assets (public) + manual assets from user's account
+        if account_id is not None:
+            print(f"🔍 Repository: Filtering with account_id: {account_id}")
+            # Show external assets (source != MANUAL) OR manual assets from user's account
+            account_filter = or_(
+                Asset.source != AssetSource.MANUAL,  # External assets (public)
+                and_(
+                    Asset.source == AssetSource.MANUAL, Asset.account_id == account_id
+                ),  # Manual assets from user's account
+            )
+            filters.append(account_filter)
+        else:
+            print("🔍 Repository: No account_id provided, showing only external assets")
+            # If no account provided, only show external assets
+            filters.append(Asset.source != AssetSource.MANUAL)
 
         if filters:
             stmt = stmt.where(*filters)

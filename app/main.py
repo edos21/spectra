@@ -7,13 +7,17 @@ from datetime import datetime, timezone
 import uvicorn
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.middleware.sessions import SessionMiddleware
 
+from app.admin import create_admin
 from app.api.assets import router as assets_router
+from app.api.auth import router as auth_router
 from app.api.portfolio import router as portfolio_router
 from app.api.transactions import router as transactions_router
 from app.api.users import router as users_router
 from app.core.config import get_settings
-from app.core.database import init_db
+from app.core.database import engine, init_db
+from app.core.security import rate_limit_middleware, security_headers_middleware
 
 settings = get_settings()
 
@@ -25,6 +29,13 @@ app = FastAPI(
     docs_url="/docs",
     redoc_url="/redoc",
 )
+
+# Add security middleware
+app.middleware("http")(security_headers_middleware)
+app.middleware("http")(rate_limit_middleware)
+
+# Add session middleware for SQLAdmin authentication
+app.add_middleware(SessionMiddleware, secret_key="your-secret-key-here")
 
 # Configure CORS
 app.add_middleware(
@@ -54,10 +65,14 @@ app.add_middleware(
 )
 
 # Include API routers
+app.include_router(auth_router, prefix=settings.api_v1_prefix)
 app.include_router(users_router, prefix=settings.api_v1_prefix)
 app.include_router(assets_router, prefix=settings.api_v1_prefix)
 app.include_router(transactions_router, prefix=settings.api_v1_prefix)
 app.include_router(portfolio_router, prefix=settings.api_v1_prefix)
+
+# Create and configure SQLAdmin
+admin = create_admin(app, engine)
 
 
 @app.on_event("startup")

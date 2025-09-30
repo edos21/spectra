@@ -44,6 +44,7 @@ class UserResponse(UserBase):
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID = Field(..., description="Unique user identifier")
+    account_id: Optional[uuid.UUID] = Field(None, description="User's primary account ID")
     created_at: datetime = Field(..., description="User creation timestamp")
     updated_at: Optional[datetime] = Field(None, description="Last update timestamp")
 

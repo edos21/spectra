@@ -26,11 +26,14 @@ class Settings(BaseSettings):
     database_url: Optional[str] = Field(default=None, description="PostgreSQL database URL")
     database_echo: bool = Field(default=False, description="Echo SQL queries")
 
-    # Security (for future use)
+    # Security & JWT
     secret_key: str = Field(
         default="dev-secret-key-change-in-production",
         description="Secret key for JWT tokens",
     )
+    jwt_algorithm: str = Field(default="HS256", description="JWT algorithm")
+    access_token_expire_minutes: int = Field(default=30, description="Access token expiration in minutes")
+    refresh_token_expire_days: int = Field(default=7, description="Refresh token expiration in days")
 
     # External APIs
     coingecko_api_url: str = "https://api.coingecko.com/api/v3"
