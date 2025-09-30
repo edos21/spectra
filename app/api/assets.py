@@ -15,6 +15,7 @@ from app.models import Asset
 from app.schemas.asset import AssetCreate, AssetResponse, AssetSearch, AssetSearchResponse, AssetUpdate
 from app.services.asset_service import AssetService
 from app.services.external.coingecko_service import CoinGeckoService
+from app.services.external.yfinance_service import YFinanceService
 from app.services.price_sync_service import PriceSyncService
 
 logger = logging.getLogger(__name__)
@@ -52,6 +53,55 @@ async def search_assets(
         raise HTTPException(status_code=500, detail="Error interno en búsqueda de assets")
 
 
+@router.get("/search/external", response_model=List[AssetSearchResponse])
+async def search_external_assets(
+    query: str = Query(..., min_length=2, description="Search query for external assets"),
+    service: str = Query(..., description="External service to search (coingecko, yfinance)"),
+    limit: int = Query(20, ge=1, le=50, description="Maximum number of results"),
+) -> List[AssetSearchResponse]:
+    """Buscar assets en APIs externas específicas"""
+    try:
+        results = []
+
+        service_lower = service.lower()
+        if service_lower == "coingecko":
+            coingecko_service = CoinGeckoService()
+            search_results = await coingecko_service.search_assets(query)
+            await coingecko_service.close()
+            results = search_results
+        elif service_lower == "yfinance":
+            yfinance_service = YFinanceService()
+            search_results = await yfinance_service.search_assets(query)
+            await yfinance_service.close()
+            results = search_results
+        else:
+            raise HTTPException(status_code=400, detail="Service must be 'coingecko' or 'yfinance'")
+
+        return [
+            AssetSearchResponse(
+                id=asset.get("id"),
+                ticker=asset.get("ticker"),
+                name=asset.get("name"),
+                asset_type=asset.get("asset_type"),
+                classification=asset.get("classification"),
+                currency=asset.get("currency"),
+                source=asset.get("source"),
+                external_id=asset.get("external_id"),
+                is_popular=asset.get("is_popular", False),
+                popularity_rank=asset.get("popularity_rank"),
+                current_price_usd=asset.get("current_price_usd"),
+                price_change_24h=asset.get("price_change_24h"),
+                volume_24h=asset.get("volume_24h"),
+                market_cap=asset.get("market_cap"),
+            )
+            for asset in results[:limit]
+        ]
+
+    except Exception as e:
+        logger.error(f"Error searching external assets: {e}")
+        raise HTTPException(status_code=500, detail="Error interno en búsqueda de assets externos")
+
+
 @router.get("/popular", response_model=List[AssetSearchResponse])
 async def get_popular_assets(
     asset_type: Optional[str] = Query(None, description="Filter by asset type"),
@@ -60,14 +110,33 @@ async def get_popular_assets(
 ) -> List[AssetSearchResponse]:
     """Obtener assets populares por tipo"""
     try:
-        # Por ahora, solo retornamos cryptos populares de CoinGecko
-        # En el futuro, esto se puede expandir para otros tipos de assets
-        if asset_type and asset_type.upper() != "CRYPTO":
-            return []
+        results = []
 
-        coingecko_service = CoinGeckoService()
-        popular_cryptos = await coingecko_service.get_top_cryptos(limit)
-        await coingecko_service.close()
+        # If specific asset type is requested
+        if asset_type:
+            asset_type_upper = asset_type.upper()
+            if asset_type_upper == "CRYPTO":
+                coingecko_service = CoinGeckoService()
+                popular_cryptos = await coingecko_service.get_top_cryptos(limit)
+                await coingecko_service.close()
+                results = popular_cryptos
+            elif asset_type_upper in ["STOCK", "ETF"]:
+                yfinance_service = YFinanceService()
+                popular_stocks = await yfinance_service.get_top_stocks(limit)
+                await yfinance_service.close()
+                results = popular_stocks
+        else:
+            # Return mix of both cryptos and stocks
+            coingecko_service = CoinGeckoService()
+            yfinance_service = YFinanceService()
+
+            popular_cryptos = await coingecko_service.get_top_cryptos(limit // 2)
+            popular_stocks = await yfinance_service.get_top_stocks(limit // 2)
+
+            await coingecko_service.close()
+            await yfinance_service.close()
+
+            results = popular_cryptos + popular_stocks
 
         return [
             AssetSearchResponse(
@@ -86,7 +155,7 @@ async def get_popular_assets(
                 volume_24h=asset.get("volume_24h"),
                 market_cap=asset.get("market_cap"),
             )
-            for asset in popular_cryptos
+            for asset in results[:limit]
         ]
 
     except Exception as e:
@@ -147,9 +216,11 @@ async def list_assets(
     - Assets manuales: solo los de la cuenta del usuario logueado
     """
     try:
+        logger.info(f"🔍 List assets called with account_id: {current_account_id}")
         asset_service = AssetService()
         search_params = AssetSearch(search=search, asset_type=asset_type, limit=limit, offset=offset)
         assets, total = await asset_service.search_assets(db, search_params, current_account_id)
+        logger.info(f"🔍 Found {len(assets)} assets for account {current_account_id}")
         return assets
     except Exception as e:
         logger.error(f"Error listing assets: {e}")
@@ -312,24 +383,37 @@ async def _search_existing_assets(
 async def _search_external_apis(query: str, limit: int) -> List[AssetSearchResponse]:
     """Buscar assets en APIs externas"""
     try:
+        results = []
+
+        # Search both CoinGecko and yfinance
         coingecko_service = CoinGeckoService()
-        search_results = await coingecko_service.search_assets(query)
+        yfinance_service = YFinanceService()
+
+        # Search cryptos
+        crypto_results = await coingecko_service.search_assets(query)
+        results.extend(crypto_results)
+
+        # Search stocks/ETFs
+        stock_results = await yfinance_service.search_assets(query)
+        results.extend(stock_results)
+
         await coingecko_service.close()
+        await yfinance_service.close()
 
         return [
             AssetSearchResponse(
                 id=asset.get("id"),
                 ticker=asset.get("symbol"),
                 name=asset.get("name"),
-                asset_type=asset.get("asset_type", "CRYPTO"),
-                classification=asset.get("classification", "crypto"),
+                asset_type=asset.get("asset_type"),
+                classification=asset.get("classification"),
                 currency=asset.get("currency", "USD"),
-                source=asset.get("source", "coingecko"),
-                external_id=asset.get("id"),
-                is_popular=False,
-                popularity_rank=None,
+                source=asset.get("source"),
+                external_id=asset.get("external_id"),
+                is_popular=asset.get("is_popular", False),
+                popularity_rank=asset.get("popularity_rank"),
             )
-            for asset in search_results[:limit]
+            for asset in results[:limit]
         ]
 
     except Exception as e:

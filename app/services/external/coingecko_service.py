@@ -74,7 +74,6 @@ class CoinGeckoService(BaseAPIService):
             response = await session.get(url, params=params)
             response.raise_for_status()
             json_data = response.json()
-            # Return as-is if it's already a dict, otherwise return as dict
             return json_data if isinstance(json_data, dict) else {"data": json_data}
         except httpx.HTTPStatusError as e:
             logger.error(f"HTTP error {e.response.status_code}: {e.response.text}")
@@ -102,18 +101,28 @@ class CoinGeckoService(BaseAPIService):
                 else:
                     trending_coins = trending_data.get("coins", [])
 
-                # Filter trending coins by query
-                matching_trending = [
-                    coin["item"]
-                    for coin in trending_coins
-                    if isinstance(coin, dict)
-                    and "item" in coin
-                    and isinstance(coin["item"], dict)
-                    and (
-                        query_lower in coin["item"].get("name", "").lower()
-                        or query_lower in coin["item"].get("symbol", "").lower()
-                    )
-                ]
+                # Filter trending coins by query and transform to our format
+                matching_trending = []
+                for coin in trending_coins:
+                    if isinstance(coin, dict) and "item" in coin and isinstance(coin["item"], dict):
+                        item = coin["item"]
+                        if query_lower in item.get("name", "").lower() or query_lower in item.get("symbol", "").lower():
+                            matching_trending.append(
+                                {
+                                    "id": item.get("id"),
+                                    "ticker": str(item.get("symbol", "")).upper(),
+                                    "symbol": str(item.get("symbol", "")).upper(),
+                                    "name": item.get("name"),
+                                    "asset_type": "CRYPTO",
+                                    "classification": "crypto",
+                                    "currency": "USD",
+                                    "source": self.service_name,
+                                    "external_id": item.get("id"),
+                                    "is_popular": True,
+                                    "popularity_rank": item.get("market_cap_rank"),
+                                    "raw_data": item,
+                                }
+                            )
 
                 if matching_trending:
                     logger.info(f"Found {len(matching_trending)} matching trending coins for '{query}'")
@@ -131,16 +140,31 @@ class CoinGeckoService(BaseAPIService):
             else:
                 coins_list = coins_data
 
-            # Filter by query (case insensitive)
-            matching_coins = [
-                coin
-                for coin in coins_list
-                if isinstance(coin, dict)
-                and (query_lower in coin.get("name", "").lower() or query_lower in coin.get("symbol", "").lower())
-            ]
+            # Filter by query (case insensitive) and transform to our format
+            matching_coins = []
+            for coin in coins_list:
+                if isinstance(coin, dict) and (
+                    query_lower in coin.get("name", "").lower() or query_lower in coin.get("symbol", "").lower()
+                ):
+                    matching_coins.append(
+                        {
+                            "id": coin.get("id"),
+                            "ticker": str(coin.get("symbol", "")).upper(),
+                            "symbol": str(coin.get("symbol", "")).upper(),
+                            "name": coin.get("name"),
+                            "asset_type": "CRYPTO",
+                            "classification": "crypto",
+                            "currency": "USD",
+                            "source": self.service_name,
+                            "external_id": coin.get("id"),
+                            "is_popular": coin.get("market_cap_rank", 0) <= 100,
+                            "popularity_rank": coin.get("market_cap_rank"),
+                            "raw_data": coin,
+                        }
+                    )
 
             # Limit results
-            return matching_coins[:20]  # type: ignore[return-value]
+            return matching_coins[:20]
 
         except Exception as e:
             logger.error(f"Error searching assets: {e}")
@@ -167,6 +191,7 @@ class CoinGeckoService(BaseAPIService):
             # Combine data
             result = {
                 "id": coin_data.get("id"),
+                "ticker": str(coin_data.get("symbol", "")).upper(),
                 "symbol": str(coin_data.get("symbol", "")).upper(),
                 "name": coin_data.get("name"),
                 "asset_type": "CRYPTO",
@@ -267,6 +292,7 @@ class CoinGeckoService(BaseAPIService):
                     results.append(
                         {
                             "id": coin.get("id"),
+                            "ticker": str(coin.get("symbol", "")).upper(),
                             "symbol": str(coin.get("symbol", "")).upper(),
                             "name": coin.get("name"),
                             "asset_type": "CRYPTO",

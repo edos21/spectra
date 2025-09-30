@@ -59,6 +59,7 @@ class AssetRepository(BaseRepository[Asset, AssetCreate, AssetUpdate]):
 
         # Filter by account: show external assets (public) + manual assets from user's account
         if account_id is not None:
+            print(f"🔍 Repository: Filtering with account_id: {account_id}")
             # Show external assets (source != MANUAL) OR manual assets from user's account
             account_filter = or_(
                 Asset.source != AssetSource.MANUAL,  # External assets (public)
@@ -68,6 +69,7 @@ class AssetRepository(BaseRepository[Asset, AssetCreate, AssetUpdate]):
             )
             filters.append(account_filter)
         else:
+            print("🔍 Repository: No account_id provided, showing only external assets")
             # If no account provided, only show external assets
             filters.append(Asset.source != AssetSource.MANUAL)
 
