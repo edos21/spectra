@@ -46,6 +46,7 @@ class TransactionRepository(BaseRepository[Transaction, TransactionCreate, Trans
         self,
         db: AsyncSession,
         *,
+        account_id: Optional[uuid.UUID] = None,
         asset_id: Optional[uuid.UUID] = None,
         from_date: Optional[date] = None,
         to_date: Optional[date] = None,
@@ -61,6 +62,9 @@ class TransactionRepository(BaseRepository[Transaction, TransactionCreate, Trans
 
         # Apply filters
         filters = []
+
+        if account_id:
+            filters.append(Transaction.account_id == account_id)
 
         if asset_id:
             filters.append(Transaction.asset_id == asset_id)

@@ -8,6 +8,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.auth_dependencies import get_current_user_account
 from app.core.database import get_db
 from app.models.asset import AssetClassification, AssetType
 from app.schemas.portfolio import HoldingResponse, PortfolioHoldings, PortfolioSearch, PortfolioSummary
@@ -20,6 +21,7 @@ router = APIRouter(prefix="/portfolio", tags=["portfolio"])
 async def get_portfolio_summary(
     base_currency: str = Query("USD", description="Base currency for calculations"),
     db: AsyncSession = Depends(get_db),
+    account_id: uuid.UUID = Depends(get_current_user_account),
 ) -> PortfolioSummary:
     """
     Get complete portfolio summary with key metrics and allocations.
@@ -31,7 +33,7 @@ async def get_portfolio_summary(
 
     Note: In MVP, prices are based on average cost. Real-time pricing will be added later.
     """
-    return await portfolio_service.get_portfolio_summary(db, base_currency)
+    return await portfolio_service.get_portfolio_summary(db, base_currency, account_id)
 
 
 @router.get("/holdings", response_model=PortfolioHoldings)
@@ -41,6 +43,7 @@ async def get_portfolio_holdings(
     min_allocation_pct: float = Query(None, ge=0, le=100, description="Minimum allocation percentage"),
     only_active: bool = Query(True, description="Show only assets with non-zero holdings"),
     db: AsyncSession = Depends(get_db),
+    account_id: uuid.UUID = Depends(get_current_user_account),
 ) -> PortfolioHoldings:
     """
     Get detailed portfolio holdings with optional filters.
@@ -64,17 +67,18 @@ async def get_portfolio_holdings(
         only_active=only_active,
     )
 
-    return await portfolio_service.get_portfolio_holdings(db, search_params)
+    return await portfolio_service.get_portfolio_holdings(db, search_params, account_id)
 
 
 @router.get("/holdings/{asset_id}", response_model=Optional[HoldingResponse])
 async def get_asset_holding(
     asset_id: uuid.UUID,
     db: AsyncSession = Depends(get_db),
+    account_id: uuid.UUID = Depends(get_current_user_account),
 ) -> Optional[HoldingResponse]:
     """
     Get detailed holding information for a specific asset.
 
     Returns None if the asset is not currently held in the portfolio.
     """
-    return await portfolio_service.get_asset_holding(db, asset_id)
+    return await portfolio_service.get_asset_holding(db, asset_id, account_id)

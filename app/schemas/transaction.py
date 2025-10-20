@@ -10,6 +10,7 @@ from typing import List, Optional
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.models.transaction import TransactionType
+from app.schemas.asset import AssetResponse
 
 
 class TransactionBase(BaseModel):
@@ -96,6 +97,7 @@ class TransactionResponse(TransactionBase):
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID = Field(..., description="Unique transaction identifier")
+    asset: Optional[AssetResponse] = Field(None, description="Asset information")
     created_at: datetime = Field(..., description="Transaction creation timestamp")
     updated_at: Optional[datetime] = Field(None, description="Last update timestamp")
 

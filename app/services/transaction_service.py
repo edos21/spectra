@@ -21,7 +21,9 @@ class TransactionService:
         self.repository = transaction_repository
         self.asset_repository = asset_repository
 
-    async def create_transaction(self, db: AsyncSession, transaction_data: TransactionCreate) -> TransactionResponse:
+    async def create_transaction(
+        self, db: AsyncSession, transaction_data: TransactionCreate, account_id: uuid.UUID
+    ) -> TransactionResponse:
         """Create a new transaction with validation."""
 
         # Verify asset exists
@@ -43,6 +45,9 @@ class TransactionService:
             transaction_dict["date"] = transaction_dict.pop("transaction_date")
         if "transaction_type" in transaction_dict:
             transaction_dict["type"] = transaction_dict.pop("transaction_type")
+
+        # Add account_id to transaction
+        transaction_dict["account_id"] = account_id
 
         # Create transaction
         from app.models.transaction import Transaction
@@ -108,9 +113,9 @@ class TransactionService:
         return deleted_transaction is not None
 
     async def search_transactions(
-        self, db: AsyncSession, search_params: TransactionSearch
+        self, db: AsyncSession, search_params: TransactionSearch, account_id: uuid.UUID
     ) -> Tuple[List[TransactionResponse], int]:
-        """Search transactions with filters."""
+        """Search transactions with filters for a specific account."""
 
         # Validate date range
         if search_params.from_date and search_params.to_date and search_params.from_date > search_params.to_date:
@@ -128,6 +133,7 @@ class TransactionService:
 
         transactions, total = await self.repository.search(
             db,
+            account_id=account_id,
             asset_id=search_params.asset_id,
             from_date=search_params.from_date,
             to_date=search_params.to_date,

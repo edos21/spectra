@@ -31,11 +31,14 @@ class PortfolioService:
         self.asset_repository = asset_repository
         self.transaction_repository = transaction_repository
 
-    async def calculate_holdings(self, db: AsyncSession) -> Dict[uuid.UUID, dict]:
-        """Calculate current holdings for all assets."""
+    async def calculate_holdings(self, db: AsyncSession, account_id: Optional[uuid.UUID]) -> Dict[uuid.UUID, dict]:
+        """Calculate current holdings for a specific account."""
 
-        # Get all transactions with assets
+        # Get all transactions with assets for this account
         stmt = select(Transaction, Asset).join(Asset).order_by(Transaction.date, Transaction.created_at)
+
+        if account_id is not None:
+            stmt = stmt.where(Transaction.account_id == account_id)
         result = await db.execute(stmt)
 
         holdings: Dict[uuid.UUID, dict] = defaultdict(
@@ -77,10 +80,12 @@ class PortfolioService:
 
         return active_holdings
 
-    async def get_portfolio_summary(self, db: AsyncSession, base_currency: str = "USD") -> PortfolioSummary:
-        """Get complete portfolio summary with allocations."""
+    async def get_portfolio_summary(
+        self, db: AsyncSession, base_currency: str = "USD", account_id: Optional[uuid.UUID] = None
+    ) -> PortfolioSummary:
+        """Get complete portfolio summary with allocations for a specific account."""
 
-        holdings = await self.calculate_holdings(db)
+        holdings = await self.calculate_holdings(db, account_id)
 
         if not holdings:
             # Return empty portfolio
@@ -169,12 +174,12 @@ class PortfolioService:
         )
 
     async def get_portfolio_holdings(
-        self, db: AsyncSession, search_params: Optional[PortfolioSearch] = None
+        self, db: AsyncSession, search_params: Optional[PortfolioSearch] = None, account_id: Optional[uuid.UUID] = None
     ) -> PortfolioHoldings:
-        """Get detailed portfolio holdings with filters."""
+        """Get detailed portfolio holdings with filters for a specific account."""
 
-        holdings = await self.calculate_holdings(db)
-        summary = await self.get_portfolio_summary(db)
+        holdings = await self.calculate_holdings(db, account_id)
+        summary = await self.get_portfolio_summary(db, "USD", account_id)
 
         holding_responses = []
 
@@ -228,10 +233,12 @@ class PortfolioService:
 
         return PortfolioHoldings(holdings=holding_responses, summary=summary)
 
-    async def get_asset_holding(self, db: AsyncSession, asset_id: uuid.UUID) -> Optional[HoldingResponse]:
-        """Get holding details for a specific asset."""
+    async def get_asset_holding(
+        self, db: AsyncSession, asset_id: uuid.UUID, account_id: uuid.UUID
+    ) -> Optional[HoldingResponse]:
+        """Get holding details for a specific asset in a specific account."""
 
-        holdings = await self.calculate_holdings(db)
+        holdings = await self.calculate_holdings(db, account_id)
 
         if asset_id not in holdings:
             return None

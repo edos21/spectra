@@ -9,6 +9,7 @@ from typing import List
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.auth_dependencies import get_current_user_account
 from app.core.database import get_db
 from app.models.transaction import TransactionType
 from app.schemas.transaction import (
@@ -27,6 +28,7 @@ router = APIRouter(prefix="/transactions", tags=["transactions"])
 async def create_transaction(
     transaction_data: TransactionCreate,
     db: AsyncSession = Depends(get_db),
+    account_id: uuid.UUID = Depends(get_current_user_account),
 ) -> TransactionResponse:
     """
     Create a new transaction.
@@ -41,7 +43,7 @@ async def create_transaction(
     - **commission**: Commission paid (default: 0.00)
     - **notes**: Optional personal notes
     """
-    return await transaction_service.create_transaction(db, transaction_data)
+    return await transaction_service.create_transaction(db, transaction_data, account_id)
 
 
 @router.get("/", response_model=TransactionList)
@@ -53,6 +55,7 @@ async def search_transactions(
     limit: int = Query(50, ge=1, le=1000, description="Maximum number of results"),
     offset: int = Query(0, ge=0, description="Number of results to skip"),
     db: AsyncSession = Depends(get_db),
+    account_id: uuid.UUID = Depends(get_current_user_account),
 ) -> TransactionList:
     """
     Search and list transactions with optional filters.
@@ -69,7 +72,7 @@ async def search_transactions(
         asset_id=asset_id, from_date=from_date, to_date=to_date, type=transaction_type, limit=limit, offset=offset
     )
 
-    transactions, total = await transaction_service.search_transactions(db, search_params)
+    transactions, total = await transaction_service.search_transactions(db, search_params, account_id)
 
     return TransactionList(transactions=transactions, total=total, limit=limit, offset=offset)
 
